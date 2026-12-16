@@ -142,9 +142,24 @@ pub fn zod_record(value: &str) -> String {
     format!("z.record(z.string(), {value})")
 }
 
+/// An object schema, emitted in zod's DEFAULT mode (unknown keys are stripped).
+///
+/// Strictness is a CLIENT decision, not a property of the wire: the same generated
+/// schema is used both to validate a payload (where an unexpected key is a contract
+/// violation worth rejecting) and to read one tolerantly (where a newer server may add
+/// fields). Hard-coding `.strict()` here would make the second impossible; callers who
+/// want rejection wrap the schema themselves with `.strict()`.
 pub fn zod_object(fields: &[(&str, &str)]) -> String {
     let items: Vec<String> = fields.iter().map(|(k, v)| format!("  {k}: {v}")).collect();
     format!("z.object({{\n{}\n}})", items.join(",\n"))
+}
+
+/// An object schema pinned to strict mode (unknown keys are rejected).
+///
+/// Equivalent to `zod_object(...)` followed by `.strict()`; provided so a caller can
+/// ask for the rejecting form without string surgery on the generated output.
+pub fn zod_object_strict(fields: &[(&str, &str)]) -> String {
+    format!("{}.strict()", zod_object(fields))
 }
 
 pub fn zod_literal(value: &str) -> String {
