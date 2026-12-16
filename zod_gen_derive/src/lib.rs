@@ -320,7 +320,7 @@ pub fn derive_zod_schema(input: TokenStream) -> TokenStream {
                             (#field_name, zod_gen::zod_literal_bool(#lit).as_str())
                         },
                         None => {
-                            let skipped = has_skip_serializing_if(&f.attrs) || has_serde_default(&f.attrs);
+                            let skipped = has_skip_serializing_if(&f.attrs);
                             if skipped {
                                 quote! {
                                     (#field_name, { let base = <#ty as zod_gen::ZodSchema>::zod_schema(); zod_gen::zod_optional_nullable(&base) }.as_str())
@@ -514,7 +514,7 @@ pub fn derive_zod_schema(input: TokenStream) -> TokenStream {
                                     let field_name = rename_for(find_serde_rename_from_attrs(&f.attrs).unwrap_or_else(|| ident.to_string()), &ident.to_string(), rename_all.as_deref());
                                     let name_lit = LitStr::new(&field_name, ident.span());
                                     let field_ty = &f.ty;
-                                    let skipped = has_skip_serializing_if(&f.attrs) || has_serde_default(&f.attrs);
+                                    let skipped = has_skip_serializing_if(&f.attrs);
                                     if skipped {
                                         quote! { (#name_lit, { let inner = <#field_ty as zod_gen::ZodSchema>::zod_schema(); zod_gen::zod_optional_nullable(&inner) }.as_str()) }
                                     } else {
@@ -585,7 +585,7 @@ pub fn derive_zod_schema(input: TokenStream) -> TokenStream {
                                     let field_name = rename_for(find_serde_rename_from_attrs(&f.attrs).unwrap_or_else(|| ident.to_string()), &ident.to_string(), rename_all.as_deref());
                                     let name_lit = LitStr::new(&field_name, ident.span());
                                     let field_ty = &f.ty;
-                                    let skipped = has_skip_serializing_if(&f.attrs) || has_serde_default(&f.attrs);
+                                    let skipped = has_skip_serializing_if(&f.attrs);
                                     if skipped {
                                         quote! { (#name_lit, { let inner = <#field_ty as zod_gen::ZodSchema>::zod_schema(); zod_gen::zod_optional_nullable(&inner) }.as_str()) }
                                     } else {
@@ -646,7 +646,7 @@ pub fn derive_zod_schema(input: TokenStream) -> TokenStream {
                                             (#name_lit, zod_gen::zod_literal_bool(#lit).as_str())
                                         },
                                         None => {
-                                            let skipped = has_skip_serializing_if(&f.attrs) || has_serde_default(&f.attrs);
+                                            let skipped = has_skip_serializing_if(&f.attrs);
                                             quote! {
                                                 (#name_lit, {
                                                     let base = <#field_ty as zod_gen::ZodSchema>::zod_schema();
