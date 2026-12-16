@@ -119,6 +119,22 @@ pub fn zod_boolean() -> &'static str {
 pub fn zod_nullable(inner: &str) -> String {
     format!("{inner}.nullable()")
 }
+
+/// A field that may be ABSENT from the JSON, not merely null.
+///
+/// `#[serde(skip_serializing_if = "Option::is_none")]` omits the key entirely, while
+/// `.nullable()` still demands it. A schema using the latter rejects every real payload
+/// for such a field, so skipped optionals must be `.optional()` as well.
+pub fn zod_optional_nullable(inner: &str) -> String {
+    // `Option<T>` already renders as `T.nullable()`, so only add the modifier this
+    // helper is responsible for: the key may be ABSENT. Appending another .nullable()
+    // produced `.nullable().nullable().optional()`.
+    if inner.ends_with(".nullable()") {
+        format!("{inner}.optional()")
+    } else {
+        format!("{inner}.nullable().optional()")
+    }
+}
 pub fn zod_array(inner: &str) -> String {
     format!("z.array({inner})")
 }
@@ -133,6 +149,16 @@ pub fn zod_object(fields: &[(&str, &str)]) -> String {
 
 pub fn zod_literal(value: &str) -> String {
     format!("z.literal('{value}')")
+}
+
+/// A boolean literal, e.g. `z.literal(true)`.
+///
+/// A discriminated union needs a literal tag. Rust models such a tag as a bool field
+/// (`ok: bool`), which would otherwise generate `z.boolean()` and fail to discriminate
+/// - `{ok:false, data:...}` would validate against the success branch. This lets a field
+/// carry its fixed value into the schema.
+pub fn zod_literal_bool(value: bool) -> String {
+    format!("z.literal({value})")
 }
 
 pub fn zod_union(variants: &[&str]) -> String {
@@ -243,6 +269,19 @@ impl ZodSchema for u64 {
     }
 }
 
+/// Platform-sized counts (Rust `usize`/`isize`) cross the wire as plain numbers.
+impl ZodSchema for usize {
+    fn zod_schema() -> String {
+        zod_number().to_string()
+    }
+}
+
+impl ZodSchema for isize {
+    fn zod_schema() -> String {
+        zod_number().to_string()
+    }
+}
+
 impl ZodSchema for f32 {
     fn zod_schema() -> String {
         zod_number().to_string()
@@ -320,6 +359,8 @@ mod tests {
         assert_eq!(zod_string(), "z.string()");
         assert_eq!(zod_number(), "z.number()");
         assert_eq!(zod_boolean(), "z.boolean()");
+        assert_eq!(usize::zod_schema(), "z.number()");
+        assert_eq!(isize::zod_schema(), "z.number()");
         assert_eq!(zod_bigint(), "z.bigint()");
 
         assert_eq!(i8::zod_schema(), "z.number()");

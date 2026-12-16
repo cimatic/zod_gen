@@ -5,7 +5,40 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [Unreleased]
+## [1.5.0] - 2026-12-16
+
+### Fixed
+
+#### serde naming was silently ignored
+
+The generated schema described Rust field and variant names, not the JSON on the wire.
+Each of these produced a schema that validated nothing real: it compiled, it looked
+correct, and it rejected every payload the server actually sent.
+
+- `#[serde(rename_all = "...")]` on structs and enums was never read. A camelCase
+  struct generated a snake_case schema.
+- `"rename"` was matched as a substring, so `rename_all` matched it too and every
+  field was emitted as `all`.
+- `snake_case` was a no-op in the rename table, so a variant `Task` stayed
+  `z.literal('Task')` while the wire sent `"task"`.
+- Container casing now also applies to variant names, not just fields.
+- `#[serde(skip_serializing_if = "Option::is_none")]` was ignored, so an omitted
+  optional field generated `.nullable()` - which still requires the key - instead of
+  `.optional()`.
+
+### Added
+
+- `#[zod(literal_bool = true|false)]`: pin a bool field to a literal so it can act as
+  a discriminated-union tag. Without it, `{ok: false, data: ...}` validated against
+  the success branch.
+- `zod_literal_bool()` in the generator.
+- `ZodSchema` impls for `usize` and `isize`, which were missing entirely.
+- `attributes(zod)` on the derive.
+
+### Tests
+
+- `bool_literal_tag.rs`, `rename_all.rs`, `variant_rename_all.rs`,
+  `skip_serializing_if.rs` - each pins one of the fixes above.
 
 ## [1.4.0] - 2026-06-30
 
