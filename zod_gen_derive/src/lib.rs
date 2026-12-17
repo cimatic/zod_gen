@@ -17,6 +17,26 @@ enum EnumRepresentation {
 /// Without this the generated schema used the RUST field names, so a struct serialized
 /// as camelCase produced a schema demanding snake_case - a contract that silently
 /// disagreed with the payload it claimed to describe.
+/// True when the container carries `#[zod(strict)]`.
+///
+/// Deliberately separate from the field-level `#[zod(...)]` attributes: this one
+/// describes the OBJECT MODE, not a field type.
+fn container_is_strict(attrs: &[Attribute]) -> bool {
+    attrs.iter().any(|attr| {
+        if !attr.path().is_ident("zod") {
+            return false;
+        }
+        let mut found = false;
+        let _ = attr.parse_nested_meta(|meta| {
+            if meta.path.is_ident("strict") {
+                found = true;
+            }
+            Ok(())
+        });
+        found
+    })
+}
+
 fn find_serde_rename_all(attrs: &[Attribute]) -> Option<String> {
     for attr in attrs {
         if !attr.path().is_ident("serde") {
@@ -333,10 +353,20 @@ pub fn derive_zod_schema(input: TokenStream) -> TokenStream {
                         },
                     }
                 });
+                // `#[zod(strict)]` on the container asks for the rejecting form at the
+                // SOURCE, so a generated schema needs no client-side override to refuse
+                // unexpected keys. The default stays permissive so the same schema can
+                // still READ a payload a newer peer added fields to.
+                let strict = container_is_strict(&input.attrs);
+                let build = if strict {
+                    quote! { zod_gen::zod_object_strict(&[#(#fields),*]) }
+                } else {
+                    quote! { zod_gen::zod_object(&[#(#fields),*]) }
+                };
                 quote! {
                     impl zod_gen::ZodSchema for #name {
                         fn zod_schema() -> String {
-                            zod_gen::zod_object(&[#(#fields),*])
+                            #build
                         }
                     }
                 }

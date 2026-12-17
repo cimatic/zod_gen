@@ -20,6 +20,10 @@ path = "generator_example.rs"
 name = "serde_rename_test"
 path = "serde_rename_test.rs"
 
+[[example]]
+name = "strict_object_test"
+path = "strict_object_test.rs"
+
 [dependencies]
 zod_gen = { path = "../zod_gen" }
 zod_gen_derive = { path = "../zod_gen_derive" }
