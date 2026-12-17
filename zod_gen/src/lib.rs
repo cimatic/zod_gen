@@ -359,7 +359,14 @@ impl<T: ZodSchema> ZodSchema for HashMap<String, T> {
 
 impl ZodSchema for serde_json::Value {
     fn zod_schema() -> String {
-        "z.any()".to_string()
+        // `z.unknown()`, not `z.any()`.
+        //
+        // `serde_json::Value` is a REQUIRED field that accepts any JSON value. In Zod,
+        // `z.any()` accepts everything INCLUDING `undefined`, so a required `Value`
+        // field would be satisfied by an object that omits it - precisely the case a
+        // contract is supposed to reject. `z.unknown()` means "present, any type": an
+        // absent key fails while any actual value passes.
+        "z.unknown()".to_string()
     }
 }
 
@@ -370,6 +377,19 @@ mod tests {
     use super::*;
 
     #[test]
+    /// A required `Value` must be present. `z.any()` accepts `undefined`, so emitting it
+    /// let an omitted key satisfy a required field: an envelope of `{ok:true}` validated
+    /// even though its `data` was missing. `z.unknown()` keeps "any type" but requires
+    /// the key to exist.
+    #[test]
+    fn serde_value_is_unknown_not_any() {
+        assert_eq!(serde_json::Value::zod_schema(), "z.unknown()");
+        assert_eq!(
+            Option::<serde_json::Value>::zod_schema(),
+            "z.unknown().nullable()",
+        );
+    }
+
     fn test_primitives() {
         assert_eq!(zod_string(), "z.string()");
         assert_eq!(zod_number(), "z.number()");
