@@ -28,3 +28,7 @@ path = "strict_object_test.rs"
 zod_gen = { path = "../zod_gen" }
 zod_gen_derive = { path = "../zod_gen_derive" }
 serde = { version = "1.0", features = ["derive"] }
+
+[[example]]
+name = "untagged_strict_test"
+path = "untagged_strict_test.rs"

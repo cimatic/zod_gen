@@ -702,8 +702,17 @@ pub fn derive_zod_schema(input: TokenStream) -> TokenStream {
                                         },
                                     }
                                 }).collect();
-                                quote! {
-                                    zod_gen::zod_object(&[#(#inner_fields),*])
+                                // An UNTAGGED named variant flattens into the payload
+                                // itself, so `#[zod(strict)]` on the enum must reach this
+                                // object; otherwise the attribute applies to nothing.
+                                if container_is_strict(&input.attrs) {
+                                    quote! {
+                                        zod_gen::zod_object_strict(&[#(#inner_fields),*])
+                                    }
+                                } else {
+                                    quote! {
+                                        zod_gen::zod_object(&[#(#inner_fields),*])
+                                    }
                                 }
                             }
                         }
