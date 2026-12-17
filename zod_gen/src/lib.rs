@@ -359,14 +359,16 @@ impl<T: ZodSchema> ZodSchema for HashMap<String, T> {
 
 impl ZodSchema for serde_json::Value {
     fn zod_schema() -> String {
-        // `z.unknown()`, not `z.any()`.
+        // A PRESENT key of any type, not `z.any()`.
         //
-        // `serde_json::Value` is a REQUIRED field that accepts any JSON value. In Zod,
-        // `z.any()` accepts everything INCLUDING `undefined`, so a required `Value`
-        // field would be satisfied by an object that omits it - precisely the case a
-        // contract is supposed to reject. `z.unknown()` means "present, any type": an
-        // absent key fails while any actual value passes.
-        "z.unknown()".to_string()
+        // `serde_json::Value` is a REQUIRED field that accepts any JSON value. `z.any()`
+        // accepts everything INCLUDING `undefined`, so a required `Value` field was
+        // satisfied by an object that omitted it - precisely the case a contract must
+        // reject. `z.unknown()` looks correct but is NOT enough: in Zod 4.1 an object
+        // property typed `unknown` is treated as optional, so `{ok:true}` still passed a
+        // schema whose `data` was unknown. `z.custom` states the rule directly and
+        // behaves the same across Zod versions.
+        "z.custom<unknown>((value) => value !== undefined)".to_string()
     }
 }
 
@@ -382,11 +384,17 @@ mod tests {
     /// even though its `data` was missing. `z.unknown()` keeps "any type" but requires
     /// the key to exist.
     #[test]
-    fn serde_value_is_unknown_not_any() {
-        assert_eq!(serde_json::Value::zod_schema(), "z.unknown()");
+    fn serde_value_is_a_present_any_not_z_any() {
+        let any = serde_json::Value::zod_schema();
+        // Never `z.any()`: it accepts `undefined`, which makes a REQUIRED field optional.
+        assert_ne!(any, "z.any()");
+        // Never bare `z.unknown()` either: Zod 4.1 treats an object property typed
+        // `unknown` as optional, so `{ok:true}` still satisfied a required `data`.
+        assert_ne!(any, "z.unknown()");
+        assert_eq!(any, "z.custom<unknown>((value) => value !== undefined)");
         assert_eq!(
             Option::<serde_json::Value>::zod_schema(),
-            "z.unknown().nullable()",
+            "z.custom<unknown>((value) => value !== undefined).nullable()",
         );
     }
 
