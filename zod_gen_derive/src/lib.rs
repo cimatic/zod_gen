@@ -461,13 +461,29 @@ pub fn derive_zod_schema(input: TokenStream) -> TokenStream {
                                             },
                                         }
                                     }).collect();
-                                    quote! {
-                                        {
-                                            let lit = zod_gen::zod_literal(#var_lit);
-                                            let inner = zod_gen::zod_object(&[#(#inner_fields),*]);
-                                            zod_gen::zod_object(&[(#var_lit, inner.as_str())])
+                                    // An UNTAGGED variant flattens into the payload
+                                    // shape itself, so `#[zod(strict)]` on the enum must
+                                    // reach this object or the attribute would silently
+                                    // apply to nothing.
+                                    let strict = container_is_strict(&input.attrs);
+                                    let build = if strict {
+                                        quote! {
+                                            {
+                                                let lit = zod_gen::zod_literal(#var_lit);
+                                                let inner = zod_gen::zod_object_strict(&[#(#inner_fields),*]);
+                                                zod_gen::zod_object_strict(&[(#var_lit, inner.as_str())])
+                                            }
                                         }
-                                    }
+                                    } else {
+                                        quote! {
+                                            {
+                                                let lit = zod_gen::zod_literal(#var_lit);
+                                                let inner = zod_gen::zod_object(&[#(#inner_fields),*]);
+                                                zod_gen::zod_object(&[(#var_lit, inner.as_str())])
+                                            }
+                                        }
+                                    };
+                                    build
                                 }
                             }
                         }).collect();
